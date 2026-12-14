@@ -230,16 +230,13 @@ class SVGPathParser(object):
         token = next_val_fn()
         arguments = []
         while token[0] in self.number_tokens:
-            rx = Decimal(token[1]) * 1
-            if rx < Decimal("0.0"):
-                raise SyntaxError("expecting a nonnegative number; got %r" % (token,))
+            # SVG 1.1 F.6.2: negative signs on rx or ry are dropped; use the absolute value
+            rx = abs(Decimal(token[1])) * 1
 
             token = next_val_fn()
             if token[0] not in self.number_tokens:
                 raise SyntaxError("expecting a number; got %r" % (token,))
-            ry = Decimal(token[1]) * 1
-            if ry < Decimal("0.0"):
-                raise SyntaxError("expecting a nonnegative number; got %r" % (token,))
+            ry = abs(Decimal(token[1])) * 1
 
             token = next_val_fn()
             if token[0] not in self.number_tokens:
