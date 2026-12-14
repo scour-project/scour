@@ -1677,134 +1677,138 @@ def _setStyle(node, styleMap):
 
 def repairStyle(node, options):
     num = 0
-    styleMap = _getStyle(node)
-    if styleMap:
+    stack = [node]
+    while stack:
+        curr = stack.pop()
+        styleMap = _getStyle(curr)
+        if styleMap:
 
-        # I've seen this enough to know that I need to correct it:
-        # fill: url(#linearGradient4918) rgb(0, 0, 0);
-        for prop in ['fill', 'stroke']:
-            if prop in styleMap:
-                chunk = styleMap[prop].split(') ')
-                if (len(chunk) == 2
-                        and (chunk[0][:5] == 'url(#' or chunk[0][:6] == 'url("#' or chunk[0][:6] == "url('#")
-                        and chunk[1] == 'rgb(0, 0, 0)'):
-                    styleMap[prop] = chunk[0] + ')'
-                    num += 1
-
-        # Here is where we can weed out unnecessary styles like:
-        #  opacity:1
-        if 'opacity' in styleMap:
-            opacity = float(styleMap['opacity'])
-            # if opacity='0' then all fill and stroke properties are useless, remove them
-            if opacity == 0.0:
-                for uselessStyle in ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-linejoin',
-                                     'stroke-opacity', 'stroke-miterlimit', 'stroke-linecap', 'stroke-dasharray',
-                                     'stroke-dashoffset', 'stroke-opacity']:
-                    if uselessStyle in styleMap and not styleInheritedByChild(node, uselessStyle):
-                        del styleMap[uselessStyle]
+            # I've seen this enough to know that I need to correct it:
+            # fill: url(#linearGradient4918) rgb(0, 0, 0);
+            for prop in ['fill', 'stroke']:
+                if prop in styleMap:
+                    chunk = styleMap[prop].split(') ')
+                    if (len(chunk) == 2
+                            and (chunk[0][:5] == 'url(#' or chunk[0][:6] == 'url("#' or chunk[0][:6] == "url('#")
+                            and chunk[1] == 'rgb(0, 0, 0)'):
+                        styleMap[prop] = chunk[0] + ')'
                         num += 1
 
-        #  if stroke:none, then remove all stroke-related properties (stroke-width, etc)
-        #  TODO: should also detect if the computed value of this element is stroke="none"
-        if 'stroke' in styleMap and styleMap['stroke'] == 'none':
-            for strokestyle in ['stroke-width', 'stroke-linejoin', 'stroke-miterlimit',
-                                'stroke-linecap', 'stroke-dasharray', 'stroke-dashoffset', 'stroke-opacity']:
-                if strokestyle in styleMap and not styleInheritedByChild(node, strokestyle):
-                    del styleMap[strokestyle]
-                    num += 1
-            # we need to properly calculate computed values
-            if not styleInheritedByChild(node, 'stroke'):
-                if styleInheritedFromParent(node, 'stroke') in [None, 'none']:
-                    del styleMap['stroke']
-                    num += 1
+            # Here is where we can weed out unnecessary styles like:
+            #  opacity:1
+            if 'opacity' in styleMap:
+                opacity = float(styleMap['opacity'])
+                # if opacity='0' then all fill and stroke properties are useless, remove them
+                if opacity == 0.0:
+                    for uselessStyle in ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-linejoin',
+                                         'stroke-opacity', 'stroke-miterlimit', 'stroke-linecap', 'stroke-dasharray',
+                                         'stroke-dashoffset', 'stroke-opacity']:
+                        if uselessStyle in styleMap and not styleInheritedByChild(curr, uselessStyle):
+                            del styleMap[uselessStyle]
+                            num += 1
 
-        #  if fill:none, then remove all fill-related properties (fill-rule, etc)
-        if 'fill' in styleMap and styleMap['fill'] == 'none':
-            for fillstyle in ['fill-rule', 'fill-opacity']:
-                if fillstyle in styleMap and not styleInheritedByChild(node, fillstyle):
-                    del styleMap[fillstyle]
-                    num += 1
-
-        #  fill-opacity: 0
-        if 'fill-opacity' in styleMap:
-            fillOpacity = float(styleMap['fill-opacity'])
-            if fillOpacity == 0.0:
-                for uselessFillStyle in ['fill', 'fill-rule']:
-                    if uselessFillStyle in styleMap and not styleInheritedByChild(node, uselessFillStyle):
-                        del styleMap[uselessFillStyle]
+            #  if stroke:none, then remove all stroke-related properties (stroke-width, etc)
+            #  TODO: should also detect if the computed value of this element is stroke="none"
+            if 'stroke' in styleMap and styleMap['stroke'] == 'none':
+                for strokestyle in ['stroke-width', 'stroke-linejoin', 'stroke-miterlimit',
+                                    'stroke-linecap', 'stroke-dasharray', 'stroke-dashoffset', 'stroke-opacity']:
+                    if strokestyle in styleMap and not styleInheritedByChild(curr, strokestyle):
+                        del styleMap[strokestyle]
+                        num += 1
+                # we need to properly calculate computed values
+                if not styleInheritedByChild(curr, 'stroke'):
+                    if styleInheritedFromParent(curr, 'stroke') in [None, 'none']:
+                        del styleMap['stroke']
                         num += 1
 
-        #  stroke-opacity: 0
-        if 'stroke-opacity' in styleMap:
-            strokeOpacity = float(styleMap['stroke-opacity'])
-            if strokeOpacity == 0.0:
-                for uselessStrokeStyle in ['stroke', 'stroke-width', 'stroke-linejoin', 'stroke-linecap',
-                                           'stroke-dasharray', 'stroke-dashoffset']:
-                    if uselessStrokeStyle in styleMap and not styleInheritedByChild(node, uselessStrokeStyle):
-                        del styleMap[uselessStrokeStyle]
+            #  if fill:none, then remove all fill-related properties (fill-rule, etc)
+            if 'fill' in styleMap and styleMap['fill'] == 'none':
+                for fillstyle in ['fill-rule', 'fill-opacity']:
+                    if fillstyle in styleMap and not styleInheritedByChild(curr, fillstyle):
+                        del styleMap[fillstyle]
                         num += 1
 
-        # stroke-width: 0
-        if 'stroke-width' in styleMap:
-            strokeWidth = SVGLength(styleMap['stroke-width'])
-            if strokeWidth.value == 0.0:
-                for uselessStrokeStyle in ['stroke', 'stroke-linejoin', 'stroke-linecap',
-                                           'stroke-dasharray', 'stroke-dashoffset', 'stroke-opacity']:
-                    if uselessStrokeStyle in styleMap and not styleInheritedByChild(node, uselessStrokeStyle):
-                        del styleMap[uselessStrokeStyle]
+            #  fill-opacity: 0
+            if 'fill-opacity' in styleMap:
+                fillOpacity = float(styleMap['fill-opacity'])
+                if fillOpacity == 0.0:
+                    for uselessFillStyle in ['fill', 'fill-rule']:
+                        if uselessFillStyle in styleMap and not styleInheritedByChild(curr, uselessFillStyle):
+                            del styleMap[uselessFillStyle]
+                            num += 1
+
+            #  stroke-opacity: 0
+            if 'stroke-opacity' in styleMap:
+                strokeOpacity = float(styleMap['stroke-opacity'])
+                if strokeOpacity == 0.0:
+                    for uselessStrokeStyle in ['stroke', 'stroke-width', 'stroke-linejoin', 'stroke-linecap',
+                                               'stroke-dasharray', 'stroke-dashoffset']:
+                        if uselessStrokeStyle in styleMap and not styleInheritedByChild(curr, uselessStrokeStyle):
+                            del styleMap[uselessStrokeStyle]
+                            num += 1
+
+            # stroke-width: 0
+            if 'stroke-width' in styleMap:
+                strokeWidth = SVGLength(styleMap['stroke-width'])
+                if strokeWidth.value == 0.0:
+                    for uselessStrokeStyle in ['stroke', 'stroke-linejoin', 'stroke-linecap',
+                                               'stroke-dasharray', 'stroke-dashoffset', 'stroke-opacity']:
+                        if uselessStrokeStyle in styleMap and not styleInheritedByChild(curr, uselessStrokeStyle):
+                            del styleMap[uselessStrokeStyle]
+                            num += 1
+
+            # remove font properties for non-text elements
+            # I've actually observed this in real SVG content
+            if not mayContainTextNodes(curr):
+                for fontstyle in ['font-family', 'font-size', 'font-stretch', 'font-size-adjust',
+                                  'font-style', 'font-variant', 'font-weight',
+                                  'letter-spacing', 'line-height', 'kerning',
+                                  'text-align', 'text-anchor', 'text-decoration',
+                                  'text-rendering', 'unicode-bidi',
+                                  'word-spacing', 'writing-mode']:
+                    if fontstyle in styleMap:
+                        del styleMap[fontstyle]
                         num += 1
 
-        # remove font properties for non-text elements
-        # I've actually observed this in real SVG content
-        if not mayContainTextNodes(node):
-            for fontstyle in ['font-family', 'font-size', 'font-stretch', 'font-size-adjust',
-                              'font-style', 'font-variant', 'font-weight',
-                              'letter-spacing', 'line-height', 'kerning',
-                              'text-align', 'text-anchor', 'text-decoration',
-                              'text-rendering', 'unicode-bidi',
-                              'word-spacing', 'writing-mode']:
-                if fontstyle in styleMap:
-                    del styleMap[fontstyle]
+            # remove inkscape-specific styles
+            # TODO: need to get a full list of these
+            for inkscapeStyle in ['-inkscape-font-specification']:
+                if inkscapeStyle in styleMap:
+                    del styleMap[inkscapeStyle]
                     num += 1
 
-        # remove inkscape-specific styles
-        # TODO: need to get a full list of these
-        for inkscapeStyle in ['-inkscape-font-specification']:
-            if inkscapeStyle in styleMap:
-                del styleMap[inkscapeStyle]
-                num += 1
-
-        if 'overflow' in styleMap:
-            # remove overflow from elements to which it does not apply,
-            # see https://www.w3.org/TR/SVG/masking.html#OverflowProperty
-            if node.nodeName not in ['svg', 'symbol', 'image', 'foreignObject', 'marker', 'pattern']:
-                del styleMap['overflow']
-                num += 1
-            # if the node is not the root <svg> element the SVG's user agent style sheet
-            # overrides the initial (i.e. default) value with the value 'hidden', which can consequently be removed
-            # (see last bullet point in the link above)
-            elif node != node.ownerDocument.documentElement:
-                if styleMap['overflow'] == 'hidden':
+            if 'overflow' in styleMap:
+                # remove overflow from elements to which it does not apply,
+                # see https://www.w3.org/TR/SVG/masking.html#OverflowProperty
+                if curr.nodeName not in ['svg', 'symbol', 'image', 'foreignObject', 'marker', 'pattern']:
                     del styleMap['overflow']
                     num += 1
-            # on the root <svg> element the CSS2 default overflow="visible" is the initial value and we can remove it
-            elif styleMap['overflow'] == 'visible':
-                del styleMap['overflow']
-                num += 1
+                # if the node is not the root <svg> element the SVG's user agent style sheet
+                # overrides the initial (i.e. default) value with the value 'hidden', which can consequently be removed
+                # (see last bullet point in the link above)
+                elif curr != curr.ownerDocument.documentElement:
+                    if styleMap['overflow'] == 'hidden':
+                        del styleMap['overflow']
+                        num += 1
+                # on the root <svg> element the CSS2 default overflow="visible"
+                # is the initial value and we can remove it
+                elif styleMap['overflow'] == 'visible':
+                    del styleMap['overflow']
+                    num += 1
 
-        # now if any of the properties match known SVG attributes we prefer attributes
-        # over style so emit them and remove them from the style map
-        if options.style_to_xml:
-            for propName in list(styleMap):
-                if propName in svgAttributes:
-                    node.setAttribute(propName, styleMap[propName])
-                    del styleMap[propName]
+            # now if any of the properties match known SVG attributes we prefer attributes
+            # over style so emit them and remove them from the style map
+            if options.style_to_xml:
+                for propName in list(styleMap):
+                    if propName in svgAttributes:
+                        curr.setAttribute(propName, styleMap[propName])
+                        del styleMap[propName]
 
-        _setStyle(node, styleMap)
+            _setStyle(curr, styleMap)
 
-    # recurse for our child elements
-    for child in node.childNodes:
-        num += repairStyle(child, options)
+        # traverse child elements in pre-order
+        if curr.childNodes:
+            stack.extend(reversed(curr.childNodes))
 
     return num
 
@@ -1817,25 +1821,22 @@ def styleInheritedFromParent(node, style):
              any style sheets are ignored!
     """
     parentNode = node.parentNode
+    while parentNode is not None and parentNode.nodeType != Node.DOCUMENT_NODE:
+        # check styles first (they take precedence over presentation attributes)
+        styles = _getStyle(parentNode)
+        if style in styles:
+            value = styles[style]
+            if value != 'inherit':
+                return value
 
-    # return None if we reached the Document element
-    if parentNode.nodeType == Node.DOCUMENT_NODE:
-        return None
-
-    # check styles first (they take precedence over presentation attributes)
-    styles = _getStyle(parentNode)
-    if style in styles:
-        value = styles[style]
-        if not value == 'inherit':
+        # check attributes
+        value = parentNode.getAttribute(style)
+        if value not in ['', 'inherit']:
             return value
 
-    # check attributes
-    value = parentNode.getAttribute(style)
-    if value not in ['', 'inherit']:
-        return parentNode.getAttribute(style)
+        parentNode = parentNode.parentNode
 
-    # check the next parent recursively if we did not find a value yet
-    return styleInheritedFromParent(parentNode, style)
+    return None
 
 
 def styleInheritedByChild(node, style, nodeIsChild=False):
@@ -1851,41 +1852,39 @@ def styleInheritedByChild(node, style, nodeIsChild=False):
     Warning: This method only considers presentation attributes and inline styles,
              any style sheets are ignored!
     """
-    # Comment, text and CDATA nodes don't have attributes and aren't containers so they can't inherit attributes
-    if node.nodeType != Node.ELEMENT_NODE:
-        return False
+    container_elements = ('a', 'defs', 'glyph', 'g', 'marker', 'mask',
+                          'missing-glyph', 'pattern', 'svg', 'switch', 'symbol')
+    stack = [(node, nodeIsChild)]
+    while stack:
+        curr, is_child = stack.pop()
+        # Comment, text and CDATA nodes don't have attributes and aren't containers so they can't inherit attributes
+        if curr.nodeType != Node.ELEMENT_NODE:
+            continue
 
-    if nodeIsChild:
-        # if the current child node sets a new value for 'style'
-        # we can stop the search in the current branch of the DOM tree
+        if is_child:
+            # if the current child node sets a new value for 'style'
+            # we can stop the search in the current branch of the DOM tree
 
-        # check attributes
-        if node.getAttribute(style) not in ['', 'inherit']:
-            return False
-        # check styles
-        styles = _getStyle(node)
-        if (style in styles) and not (styles[style] == 'inherit'):
-            return False
-    else:
-        # if the passed-in node does not have any children 'style' can obviously not be inherited
-        if not node.childNodes:
-            return False
+            # check attributes
+            if curr.getAttribute(style) not in ['', 'inherit']:
+                continue
+            # check styles
+            styles = _getStyle(curr)
+            if (style in styles) and not (styles[style] == 'inherit'):
+                continue
+        else:
+            # if the passed-in node does not have any children 'style' can obviously not be inherited
+            if not curr.childNodes:
+                continue
 
-    # If we have child nodes recursively check those
-    if node.childNodes:
-        for child in node.childNodes:
-            if styleInheritedByChild(child, style, True):
-                return True
+        # In all non-container cases the inherited style is meaningful and has to be kept
+        if curr.nodeName not in container_elements:
+            return True
 
-    # If the current element is a container element the inherited style is meaningless
-    # (since we made sure it's not inherited by any of its children)
-    if node.nodeName in ['a', 'defs', 'glyph', 'g', 'marker', 'mask',
-                         'missing-glyph', 'pattern', 'svg', 'switch', 'symbol']:
-        return False
+        if curr.childNodes:
+            stack.extend((child, True) for child in reversed(curr.childNodes))
 
-    # in all other cases we have to assume the inherited value of 'style' is meaningful and has to be kept
-    # (e.g nodes without children at the end of the DOM tree, text nodes, ...)
-    return True
+    return False
 
 
 def mayContainTextNodes(node):
@@ -1905,30 +1904,41 @@ def mayContainTextNodes(node):
     except AttributeError:
         pass
 
-    result = True  # Default value
-    # Comment, text and CDATA nodes don't have attributes and aren't containers
-    if node.nodeType != Node.ELEMENT_NODE:
-        result = False
-    # Non-SVG elements? Unknown elements!
-    elif node.namespaceURI != NS['SVG']:
-        result = True
-    # Blacklisted elements. Those are guaranteed not to be text elements.
-    elif node.nodeName in ['rect', 'circle', 'ellipse', 'line', 'polygon',
-                           'polyline', 'path', 'image', 'stop']:
-        result = False
-    # Group elements. If we're missing any here, the default of True is used.
-    elif node.nodeName in ['g', 'clipPath', 'marker', 'mask', 'pattern',
-                           'linearGradient', 'radialGradient', 'symbol']:
-        result = False
-        for child in node.childNodes:
-            if mayContainTextNodes(child):
-                result = True
-    # Everything else should be considered a future SVG-version text element
-    # at best, or an unknown element at worst. result will stay True.
+    non_text_elements = ('rect', 'circle', 'ellipse', 'line', 'polygon',
+                         'polyline', 'path', 'image', 'stop')
+    group_elements = ('g', 'clipPath', 'marker', 'mask', 'pattern',
+                      'linearGradient', 'radialGradient', 'symbol')
 
-    # Cache this result before returning it.
-    node.mayContainTextNodes = result
-    return result
+    stack = [(node, False)]
+    while stack:
+        curr, visited = stack.pop()
+        if hasattr(curr, 'mayContainTextNodes'):
+            continue
+        if visited:
+            curr.mayContainTextNodes = any(child.mayContainTextNodes for child in curr.childNodes)
+            continue
+
+        # Comment, text and CDATA nodes don't have attributes and aren't containers
+        if curr.nodeType != Node.ELEMENT_NODE:
+            curr.mayContainTextNodes = False
+        # Non-SVG elements? Unknown elements!
+        elif curr.namespaceURI != NS['SVG']:
+            curr.mayContainTextNodes = True
+        # Blacklisted elements. Those are guaranteed not to be text elements.
+        elif curr.nodeName in non_text_elements:
+            curr.mayContainTextNodes = False
+        # Group elements. If we're missing any here, the default of True is used.
+        elif curr.nodeName in group_elements:
+            stack.append((curr, True))
+            for child in curr.childNodes:
+                if not hasattr(child, 'mayContainTextNodes'):
+                    stack.append((child, False))
+        # Everything else should be considered a future SVG-version text element
+        # at best, or an unknown element at worst.
+        else:
+            curr.mayContainTextNodes = True
+
+    return node.mayContainTextNodes
 
 
 # A list of default attributes that are safe to remove if all conditions are fulfilled
