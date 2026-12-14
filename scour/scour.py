@@ -549,7 +549,8 @@ def findElementsWithId(node, elems=None):
     return elems
 
 
-referencingProps = ['fill', 'stroke', 'filter', 'clip-path', 'mask',  'marker-start', 'marker-end', 'marker-mid']
+referencingProps = ['fill', 'stroke', 'filter', 'clip-path', 'mask', 'marker-start', 'marker-end', 'marker-mid',
+                    'shape-inside', 'shape-subtract']
 
 
 def findReferencedElements(node, ids=None):
@@ -617,26 +618,12 @@ def findReferencedElements(node, ids=None):
 def findReferencingProperty(node, prop, val, ids):
     global referencingProps
     if prop in referencingProps and val != '':
-        if len(val) >= 7 and val[0:5] == 'url(#':
-            id = val[5:val.find(')')]
-            if id in ids:
-                ids[id].add(node)
+        for match in re.finditer(r'''url\((["']?)#([^)"']+)\1\)''', val):
+            ref_id = match.group(2)
+            if ref_id in ids:
+                ids[ref_id].add(node)
             else:
-                ids[id] = {node}
-        # if the url has a quote in it, we need to compensate
-        elif len(val) >= 8:
-            id = None
-            # double-quote
-            if val[0:6] == 'url("#':
-                id = val[6:val.find('")')]
-            # single-quote
-            elif val[0:6] == "url('#":
-                id = val[6:val.find("')")]
-            if id is not None:
-                if id in ids:
-                    ids[id].add(node)
-                else:
-                    ids[id] = {node}
+                ids[ref_id] = {node}
 
 
 def removeUnusedDefs(doc, defElem, elemsToRemove=None, referencedIDs=None):
