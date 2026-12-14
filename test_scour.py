@@ -389,6 +389,52 @@ class DoNotRemoveChainedRefsInDefs(unittest.TestCase):
                          'Chained references not honored in defs')
 
 
+class DoNotRemoveShapeInsideOrSubtractRefs(unittest.TestCase):
+
+    def test_shape_inside_and_shape_subtract_preserved(self):
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">'
+            '<defs>'
+            '<path id="inside1" d="M0 0h100v100H0z"/>'
+            '<rect id="sub1" x="10" y="10" width="20" height="20"/>'
+            '<rect id="unused1" x="0" y="0" width="5" height="5"/>'
+            '</defs>'
+            '<text style="shape-inside:url(#inside1);shape-subtract:url(#sub1)">Hello</text>'
+            '</svg>'
+        )
+        out = scourString(svg)
+        self.assertIn('id="inside1"', out)
+        self.assertIn('id="sub1"', out)
+        self.assertNotIn('id="unused1"', out)
+
+    def test_shape_inside_with_shorten_ids(self):
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">'
+            '<defs><path id="rect3496" d="M0 0h100v100H0z"/></defs>'
+            '<text style="shape-inside:url(#rect3496)">Hello</text>'
+            '</svg>'
+        )
+        out = scourString(svg, parse_args(['--enable-id-stripping', '--shorten-ids']))
+        self.assertIn('id="a"', out)
+        self.assertIn('shape-inside:url(#a)', out)
+
+    def test_shape_inside_multiple_urls_and_attribute(self):
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">'
+            '<defs>'
+            '<rect id="r1" x="0" y="0" width="50" height="50"/>'
+            '<rect id="r2" x="50" y="0" width="50" height="50"/>'
+            '<rect id="r3" x="0" y="50" width="50" height="50"/>'
+            '</defs>'
+            '<text style="shape-inside:url(#r1) url(#r2)" shape-subtract="url(#r3)">Hello</text>'
+            '</svg>'
+        )
+        out = scourString(svg)
+        self.assertIn('id="r1"', out)
+        self.assertIn('id="r2"', out)
+        self.assertIn('id="r3"', out)
+
+
 class KeepTitleInDefs(unittest.TestCase):
 
     def runTest(self):
