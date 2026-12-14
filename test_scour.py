@@ -1134,6 +1134,27 @@ class BooleanFlagsInEllipticalPath(unittest.TestCase):
                              'with renderer workaround')
 
 
+class NegativeRadiiInEllipticalPath(unittest.TestCase):
+
+    def test_negative_radii_use_absolute_value(self):
+        from decimal import Decimal
+        self.assertEqual(
+            svg_parser.parse('m752 472a-40 40 0 0 1 40 40'),
+            [('m', [Decimal('752'), Decimal('472')]),
+             ('a', [Decimal('40'), Decimal('40'), Decimal('0'), Decimal('0'), Decimal('1'),
+                    Decimal('40'), Decimal('40')])],
+        )
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">'
+               '<path id="p1" d="m752 472a-40 40 0 0 1 40 40"/>'
+               '<path id="p2" d="M10 10A20-30 0 1 0 50 50"/>'
+               '<path id="p3" d="m0 0a-15.5-25.5 0 0 0 10 10"/>'
+               '</svg>')
+        out = scourString(svg)
+        self.assertIn('d="m752 472a40 40 0 0 1 40 40"', out)
+        self.assertIn('d="m10 10a20 30 0 1 0 40 40"', out)
+        self.assertIn('d="m0 0a15.5 25.5 0 0 0 10 10"', out)
+
+
 class DoNotOptimzePathIfLarger(unittest.TestCase):
 
     def runTest(self):
