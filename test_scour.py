@@ -2787,6 +2787,37 @@ class ViewBox(unittest.TestCase):
         self.assertEqual(height, '', "height not removed with '--enable-viewboxing'.")
 
 
+class DeeplyNestedElements(unittest.TestCase):
+
+    def test_deeply_nested_groups_repair_style(self):
+        depth = 600
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg">'
+            '<g style="stroke:none;font-family:Arial">'
+            + '<g>' * depth
+            + '<path d="M0 0h10" style="stroke:none;fill:#000"/>'
+            + '</g>' * depth
+            + '</g></svg>'
+        )
+        out = scourString(svg)
+        self.assertIn('<path d="m0 0h10"', out)
+        self.assertNotIn('stroke="none"', out)
+        self.assertNotIn('font-family', out)
+
+    def test_deeply_nested_groups_preserve_inherited_text_styles(self):
+        depth = 600
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg">'
+            '<g style="font-family:Arial">'
+            + '<g>' * depth
+            + '<text x="0" y="0">hi</text>'
+            + '</g>' * depth
+            + '</g></svg>'
+        )
+        out = scourString(svg)
+        self.assertIn('font-family="Arial"', out)
+
+
 # TODO: write tests for --keep-editor-data
 
 if __name__ == '__main__':
